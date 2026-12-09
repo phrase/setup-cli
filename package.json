@@ -29,8 +29,10 @@
     "@actions/tool-cache": "2.0.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.3.0",
     "@vercel/ncc": "^0.38.1",
     "eslint": "^9.3.0",
+    "globals": "^17.15.0",
     "jest": "^29.7.0"
   }
 }

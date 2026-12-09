@@ -2,8 +2,13 @@ name: 'Phrase CLI install'
 description: 'Installs the Phrase Strings CLI tool'
 inputs:
   version: # id of input
-    description: 'Version of the tool to install'
-    required: true
+    description: 'Version of the tool to install, or "latest" for the most recent release'
+    required: false
+    default: 'latest'
+  token:
+    description: 'GitHub token used to look up the latest release (avoids API rate limits)'
+    required: false
+    default: ${{ github.token }}
 outputs:
   path: # output will be available to future steps
     description: 'Path where the tool has been installed'

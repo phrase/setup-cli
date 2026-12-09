@@ -1,5 +1,6 @@
 const core = require('@actions/core');
 const toolCache = require('@actions/tool-cache');
+const httpClient = require('@actions/http-client');
 const childProcess = require('node:child_process');
 const os = require('node:os');
 
@@ -19,12 +20,33 @@ const archMapper = {
   arm64: 'arm64',
 };
 
+async function resolveLatestVersion(token) {
+  const headers = { Accept: 'application/vnd.github+json' };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const client = new httpClient.HttpClient('phrase-setup-cli');
+  const response = await client.getJson(
+    'https://api.github.com/repos/phrase/phrase-cli/releases/latest',
+    headers,
+  );
+  const tag = response.result && response.result.tag_name;
+  if (!tag) {
+    throw new Error(`Unable to determine the latest Phrase CLI version (HTTP ${response.statusCode})`);
+  }
+  return tag;
+}
+
 async function run() {
   try {
     const phrase = 'phrase';
     const osPlatform = os.platform();
     const osArch = os.arch();
-    const version = core.getInput('version');
+    let version = core.getInput('version') || 'latest';
+    if (version === 'latest') {
+      version = await resolveLatestVersion(core.getInput('token'));
+      core.info(`Resolved latest Phrase CLI version: ${version}`);
+    }
     const cacheToolPath = toolCache.find(phrase, version);
 
     if (cacheToolPath && cacheToolPath !== '') {
@@ -45,7 +67,7 @@ async function run() {
     if (!isWindows(osPlatform)) {
       childProcess.exec(`chmod +x ${toolPath}/${phrase}`);
     }
-    core.setOutput(toolPath);
+    core.setOutput('path', toolPath);
   } catch (error) {
     core.setFailed(error);
   }

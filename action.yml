@@ -6,9 +6,9 @@ inputs:
     required: false
     default: 'latest'
   token:
-    description: 'GitHub token used to look up the latest release (avoids API rate limits)'
+    description: 'github.com token used to look up the latest release (avoids API rate limits). Defaults to the workflow token on github.com and to none on GitHub Enterprise Server, whose tokens api.github.com rejects.'
     required: false
-    default: ${{ github.token }}
+    default: ${{ github.server_url == 'https://github.com' && github.token || '' }}
 outputs:
   path: # output will be available to future steps
     description: 'Path where the tool has been installed'

@@ -1,7 +1,9 @@
 name: sync-tags
 
 # When a release is published (e.g. v1.1.0), move the floating major tag (v1)
-# and the `latest` tag to point at it.
+# to point at it. The `latest` tag is moved only if this release is the
+# repository's latest release, so a patch to an older major line (e.g. v1.0.5
+# published after v2.0.0) doesn't move `latest` backwards.
 on:
   release:
     types: [released]
@@ -19,15 +21,23 @@ jobs:
     - name: Move floating tags
       env:
         TAG: ${{ github.event.release.tag_name }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         if [[ ! "$TAG" =~ ^v([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
           echo "Tag '$TAG' is not a vX.Y.Z version, skipping"
           exit 0
         fi
         major="v${BASH_REMATCH[1]}"
+        tags=("$major")
+        latest_release=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
+        if [[ "$latest_release" == "$TAG" ]]; then
+          tags+=(latest)
+        else
+          echo "Latest release is '$latest_release', not '$TAG'; leaving the latest tag alone"
+        fi
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        for t in "$major" latest; do
+        for t in "${tags[@]}"; do
           git tag -fa "$t" -m "Update $t tag to $TAG" "$TAG^{commit}"
           git push --force origin "refs/tags/$t"
         done

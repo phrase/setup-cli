@@ -1,0 +1,33 @@
+name: sync-tags
+
+# When a release is published (e.g. v1.1.0), move the floating major tag (v1)
+# and the `latest` tag to point at it.
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.release.tag_name }}
+    - name: Move floating tags
+      env:
+        TAG: ${{ github.event.release.tag_name }}
+      run: |
+        if [[ ! "$TAG" =~ ^v([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+          echo "Tag '$TAG' is not a vX.Y.Z version, skipping"
+          exit 0
+        fi
+        major="v${BASH_REMATCH[1]}"
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        for t in "$major" latest; do
+          git tag -fa "$t" -m "Update $t tag to $TAG" "$TAG^{commit}"
+          git push --force origin "refs/tags/$t"
+        done

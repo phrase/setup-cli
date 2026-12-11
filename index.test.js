@@ -8,50 +8,55 @@ const toolCache = require('@actions/tool-cache');
 const httpClient = require('@actions/http-client');
 const { resolveLatestVersion, run } = require('./setup');
 
-let getJson;
+let head;
 
 beforeEach(() => {
   jest.resetAllMocks();
-  getJson = jest.fn();
-  httpClient.HttpClient.mockImplementation(() => ({ getJson }));
+  head = jest.fn();
+  httpClient.HttpClient.mockImplementation(() => ({ head }));
 });
+
+function mockRedirect(statusCode, location) {
+  head.mockResolvedValue({
+    message: { statusCode, headers: location ? { location } : {} },
+    readBody: jest.fn().mockResolvedValue(''),
+  });
+}
+
+const LATEST_TAG_URL = 'https://github.com/phrase/phrase-cli/releases/tag/2.82.0';
 
 function mockInputs(inputs) {
   core.getInput.mockImplementation((name) => inputs[name] || '');
 }
 
 describe('resolveLatestVersion', () => {
-  test('returns the tag of the latest phrase-cli release', async () => {
-    getJson.mockResolvedValue({ statusCode: 200, result: { tag_name: '2.82.0' } });
+  test('reads the tag from the releases/latest redirect', async () => {
+    mockRedirect(302, LATEST_TAG_URL);
 
-    await expect(resolveLatestVersion('')).resolves.toBe('2.82.0');
-    expect(getJson).toHaveBeenCalledWith(
-      'https://api.github.com/repos/phrase/phrase-cli/releases/latest',
-      { Accept: 'application/vnd.github+json' },
+    await expect(resolveLatestVersion()).resolves.toBe('2.82.0');
+    expect(httpClient.HttpClient).toHaveBeenCalledWith(
+      'phrase-setup-cli', [], { allowRedirects: false },
     );
+    expect(head).toHaveBeenCalledWith('https://github.com/phrase/phrase-cli/releases/latest');
   });
 
-  test('sends the token when one is given', async () => {
-    getJson.mockResolvedValue({ statusCode: 200, result: { tag_name: '2.82.0' } });
+  test('fails when there is no redirect to a tag', async () => {
+    mockRedirect(404);
 
-    await resolveLatestVersion('secret');
-    expect(getJson.mock.calls[0][1]).toEqual({
-      Accept: 'application/vnd.github+json',
-      Authorization: 'Bearer secret',
-    });
+    await expect(resolveLatestVersion()).rejects.toThrow('HTTP 404');
   });
 
-  test('fails when the response has no tag', async () => {
-    getJson.mockResolvedValue({ statusCode: 404, result: null });
+  test('fails when the redirect does not point at a release tag', async () => {
+    mockRedirect(302, 'https://github.com/phrase/phrase-cli/releases');
 
-    await expect(resolveLatestVersion('')).rejects.toThrow('HTTP 404');
+    await expect(resolveLatestVersion()).rejects.toThrow('Unable to determine');
   });
 });
 
 describe('run', () => {
   test('resolves latest version when no version supplied', async () => {
-    mockInputs({ token: 'secret' });
-    getJson.mockResolvedValue({ statusCode: 200, result: { tag_name: '2.82.0' } });
+    mockInputs({});
+    mockRedirect(302, LATEST_TAG_URL);
     toolCache.find.mockReturnValue('/cache/phrase/2.82.0');
 
     await run();
@@ -78,7 +83,7 @@ describe('run', () => {
 
   test('fails the action when the latest version cannot be resolved', async () => {
     mockInputs({});
-    getJson.mockResolvedValue({ statusCode: 404, result: null });
+    mockRedirect(404);
 
     await run();
 

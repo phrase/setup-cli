@@ -18,8 +18,6 @@ steps:
 
 The `version` input accepts a specific CLI version (e.g. `2.19.0`) or `latest`. If omitted, it defaults to `latest`, i.e. the most recent [phrase-cli release](https://github.com/phrase/phrase-cli/releases) at the time the workflow runs.
 
-Looking up the latest version calls the GitHub API. On github.com the workflow's own token is used to avoid rate limits; on GitHub Enterprise Server the lookup is unauthenticated unless you pass a github.com token through the `token` input.
-
 Before running the tool, you need to configure it, typically using a configuration file named `.phrase.yml`. More information can be found [here](https://support.phrase.com/hc/en-us/articles/5808300599068-Using-the-CLI-Strings-).
 
 For authentication, you will probably want to use the authentication token passed through an environment variable `PHRASE_ACCESS_TOKEN`. More info at the support link above.

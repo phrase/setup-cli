@@ -5,10 +5,6 @@ inputs:
     description: 'Version of the tool to install, or "latest" for the most recent release'
     required: false
     default: 'latest'
-  token:
-    description: 'github.com token used to look up the latest release (avoids API rate limits). Defaults to the workflow token on github.com and to none on GitHub Enterprise Server, whose tokens api.github.com rejects.'
-    required: false
-    default: ${{ github.server_url == 'https://github.com' && github.token || '' }}
 outputs:
   path: # output will be available to future steps
     description: 'Path where the tool has been installed'

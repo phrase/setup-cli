@@ -20,21 +20,21 @@ const archMapper = {
   arm64: 'arm64',
 };
 
-async function resolveLatestVersion(token) {
-  const headers = { Accept: 'application/vnd.github+json' };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+const LATEST_RELEASE_URL = 'https://github.com/phrase/phrase-cli/releases/latest';
+
+// github.com redirects /releases/latest to /releases/tag/<tag>. Reading the tag
+// from that redirect needs no API call, so no token and no API rate limit.
+async function resolveLatestVersion() {
+  const client = new httpClient.HttpClient('phrase-setup-cli', [], { allowRedirects: false });
+  const response = await client.head(LATEST_RELEASE_URL);
+  await response.readBody();
+  const statusCode = response.message.statusCode;
+  const location = response.message.headers.location || '';
+  const match = location.match(/\/releases\/tag\/([^/?#]+)$/);
+  if (!match) {
+    throw new Error(`Unable to determine the latest Phrase CLI version (HTTP ${statusCode}, redirect: '${location}')`);
   }
-  const client = new httpClient.HttpClient('phrase-setup-cli');
-  const response = await client.getJson(
-    'https://api.github.com/repos/phrase/phrase-cli/releases/latest',
-    headers,
-  );
-  const tag = response.result && response.result.tag_name;
-  if (!tag) {
-    throw new Error(`Unable to determine the latest Phrase CLI version (HTTP ${response.statusCode})`);
-  }
-  return tag;
+  return decodeURIComponent(match[1]);
 }
 
 async function run() {
@@ -44,7 +44,7 @@ async function run() {
     const osArch = os.arch();
     let version = core.getInput('version') || 'latest';
     if (version === 'latest') {
-      version = await resolveLatestVersion(core.getInput('token'));
+      version = await resolveLatestVersion();
       core.info(`Resolved latest Phrase CLI version: ${version}`);
     }
     const cacheToolPath = toolCache.find(phrase, version);
